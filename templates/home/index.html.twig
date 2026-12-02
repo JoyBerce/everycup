@@ -908,7 +908,9 @@
 
 .bs-viewport {
     overflow-x: auto;
-    scroll-snap-type: x mandatory;
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+    scroll-behavior: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     padding: 10px 4px 22px;
@@ -920,7 +922,7 @@
 
 .bs-carousel .reference-seller-card {
     flex: 0 0 calc((100% - 32px) / 3);
-    scroll-snap-align: start;
+    scroll-snap-align: none;
     cursor: pointer;
     outline-offset: 3px;
 }
@@ -1931,12 +1933,7 @@ body.bs-modal-open { overflow: hidden; }
 </section>
 
 <!-- BEST SELLERS: AUTO CAROUSEL (click a card for the pop-up) -->
-{% set bestSellers = [
-    { name: 'Mango Cream',     badge: 'BEST SELLER',  rating: '4.9', image: 'images/home/1 (1).png', desc: 'Sun-ripened mango with a cool ribbon of cream. Bright, fruity and dessert-sweet in one cup.' },
-    { name: 'Iced Americano',  badge: 'CLASSIC',      rating: '4.8', image: 'images/home/1 (4).png', desc: 'Bold espresso over ice. Clean, smooth and made for your everyday coffee run.' },
-    { name: 'Matcha Latte',    badge: 'MATCHA',       rating: '4.8', image: 'images/home/1 (2).png', desc: 'Earthy matcha with cold, fresh milk and a soft cap of cream. Lightly sweet and made for a slower sip.' },
-    { name: 'Strawberry Milk', badge: 'FAN FAVORITE', rating: '4.7', image: 'images/home/1 (3).png', desc: 'Juicy strawberry flavor through chilled milk. Sweet, fresh and silky to the last sip.' }
-] %}
+
 <section class="reference-best-sellers" aria-labelledby="best-sellers-title">
     <div class="reference-section-heading">
         <div>
@@ -1951,20 +1948,20 @@ body.bs-modal-open { overflow: hidden; }
 
         <div class="bs-viewport" data-bs-viewport>
             <div class="bs-track">
-                {% for drink in bestSellers %}
+                {% for drink in menuItems %}
                     <article class="reference-seller-card"
                              role="button" tabindex="0"
                              aria-haspopup="dialog"
                              aria-label="View {{ drink.name }}"
                              data-bs-card
                              data-name="{{ drink.name }}"
-                             data-badge="{{ drink.badge }}"
-                             data-rating="{{ drink.rating }}"
+                             data-badge="{{ drink.tag }}"
+                             data-price="{{ drink.price }}"
                              data-image="{{ asset(drink.image) }}"
-                             data-desc="{{ drink.desc }}">
-                        <span class="reference-seller-badge">{{ drink.badge }}</span>
+                             data-desc="{{ drink.notes }}">
+                        <span class="reference-seller-badge">{{ drink.tag }}</span>
                         <img src="{{ asset(drink.image) }}" alt="{{ drink.name }}" draggable="false">
-                        <div class="reference-seller-copy"><h3>{{ drink.name }}</h3><p>★ {{ drink.rating }}</p></div>
+                        <div class="reference-seller-copy"><h3>{{ drink.name }}</h3><p>₱{{ drink.price }}</p></div>
                         <span class="bs-open" aria-hidden="true">↗</span>
                     </article>
                 {% endfor %}
@@ -3244,53 +3241,99 @@ document.addEventListener('DOMContentLoaded', function () {
     const nextBtn = root.querySelector('[data-bs-next]');
     const modal = document.getElementById('bsModal');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const AUTO_MS = 3200;
-    let timer = null;
-    let resumeTimer = null;
+    if (!cards.length) { prevBtn.hidden = nextBtn.hidden = true; return; }
+    // Repeat the real menu cards on both sides of the central sequence.
+    // Copies retain the same drink details and support pointer interaction.
+    function copySet() {
+        return cards.map(card => {
+            const copy = card.cloneNode(true);
+            copy.tabIndex = -1;
+            copy.setAttribute('aria-hidden', 'true');
+            return copy;
+        });
+    }
+    const repeats = Math.max(2, Math.ceil(4 / cards.length) + 1);
+    for (let i = 0; i < repeats; i++) {
+        track.prepend(...copySet());
+        track.append(...copySet());
+    }
+    function cycleWidth() {
+        const next = cards[cards.length - 1].nextElementSibling;
+        return next.offsetLeft - cards[0].offsetLeft;
+    }
+    function wrap(value) {
+        const width = cycleWidth();
+        if (!width) return value;
+        const base = repeats * width;
+        return base + ((value - base) % width + width) % width;
+    }
+    viewport.scrollLeft = wrap(0);
+    const AUTO_SPEED = 32;       // pixels per second
+    const FAST_SPEED = 220;      // speed after clicking an arrow
+    const BOOST_MS = 900;
+    let direction = 1;
+    let boostUntil = 0;
     let onScreen = true;
+    let frame = null;
+    let lastTime = null;
+    let position = viewport.scrollLeft;
+    let touchUntil = 0;
 
-    /* ---------- carousel ---------- */
-    function stepSize() {
-        const gap = parseFloat(getComputedStyle(track).columnGap || getComputedStyle(track).gap) || 0;
-        return cards[0].getBoundingClientRect().width + gap;
+    function stop() {
+        if (frame !== null) window.cancelAnimationFrame(frame);
+        frame = null;
+        lastTime = null;
     }
-    function maxScroll() { return viewport.scrollWidth - viewport.clientWidth; }
 
-    function move(direction) {
-        const max = maxScroll();
-        if (max <= 2) return;                       // everything already fits
-        const step = stepSize();
-        const now = viewport.scrollLeft;
-        let target;
-        if (direction > 0) {
-            target = now >= max - 4 ? 0 : Math.min(max, Math.round(now / step) * step + step);
-        } else {
-            target = now <= 4 ? max : Math.max(0, Math.round(now / step) * step - step);
+    function tick(now) {
+        frame = null;
+        if (!onScreen || document.hidden || modal.open || reduceMotion) return;
+        const dt = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+
+        if (now < touchUntil) {
+            position = viewport.scrollLeft;
+        } else if (cycleWidth() > 0) {
+            const speed = now < boostUntil ? FAST_SPEED : AUTO_SPEED;
+            position = wrap(position + (now < boostUntil ? direction : 1) * speed * dt);
+            viewport.scrollLeft = position;
+
         }
-        viewport.scrollTo({ left: target, behavior: reduceMotion ? 'auto' : 'smooth' });
+        frame = window.requestAnimationFrame(tick);
     }
 
-    function stop() { window.clearInterval(timer); timer = null; }
     function start() {
-        if (reduceMotion || timer || !onScreen || modal.open) return;
-        timer = window.setInterval(function () { move(1); }, AUTO_MS);
-    }
-    // After the user touches something, wait a little before auto-moving again.
-    function pauseThenResume() {
-        stop();
-        window.clearTimeout(resumeTimer);
-        resumeTimer = window.setTimeout(start, 5000);
+        if (reduceMotion || frame !== null || !onScreen || document.hidden || modal.open) return;
+        position = wrap(viewport.scrollLeft);
+        viewport.scrollLeft = position;
+        lastTime = null;
+        frame = window.requestAnimationFrame(tick);
     }
 
-    prevBtn.addEventListener('click', function () { move(-1); pauseThenResume(); });
-    nextBtn.addEventListener('click', function () { move(1); pauseThenResume(); });
+    function move(dir) {
+        direction = dir;
+        position = viewport.scrollLeft;
+        touchUntil = 0;
+        if (reduceMotion) {
+            const gap = parseFloat(getComputedStyle(track).gap) || 0;
+            const step = cards[0].getBoundingClientRect().width + gap;
+            viewport.scrollTo({ left: wrap(position + dir * step), behavior: 'instant' });
+            return;
+        }
+        boostUntil = performance.now() + BOOST_MS;
+        start();
+    }
 
-    root.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') stop(); });
-    root.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') start(); });
-    root.addEventListener('focusin', stop);
-    root.addEventListener('focusout', start);
-    viewport.addEventListener('touchstart', pauseThenResume, { passive: true });
-    viewport.addEventListener('wheel', pauseThenResume, { passive: true });
+    prevBtn.addEventListener('click', function () { move(-1); });
+    nextBtn.addEventListener('click', function () { move(1); });
+
+    // Let native touch scrolling finish before automatic movement resumes.
+    function pauseForGesture() { touchUntil = performance.now() + 1200; }
+    viewport.addEventListener('touchstart', pauseForGesture, { passive: true });
+    viewport.addEventListener('touchmove', pauseForGesture, { passive: true });
+    viewport.addEventListener('touchend', pauseForGesture, { passive: true });
+    viewport.addEventListener('wheel', pauseForGesture, { passive: true });
 
     document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
     if ('IntersectionObserver' in window) {
@@ -3299,6 +3342,10 @@ document.addEventListener('DOMContentLoaded', function () {
             onScreen ? start() : stop();
         }, { threshold: 0.2 }).observe(root);
     }
+    window.addEventListener('resize', function () {
+        position = wrap(viewport.scrollLeft);
+        viewport.scrollLeft = position;
+    });
     start();
 
     /* ---------- pop-up ---------- */
@@ -3317,7 +3364,7 @@ document.addEventListener('DOMContentLoaded', function () {
         el.img.src = card.dataset.image;
         el.img.alt = card.dataset.name;
         el.name.textContent = card.dataset.name;
-        el.rating.textContent = '★ ' + card.dataset.rating;
+        el.rating.textContent = '₱' + card.dataset.price;
         el.desc.textContent = card.dataset.desc;
         stop();
         if (typeof modal.showModal === 'function') modal.showModal();
@@ -3331,14 +3378,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
     modal.addEventListener('close', function () {
         document.body.classList.remove('bs-modal-open');
-        if (lastCard) lastCard.focus({ preventScroll: true });
+        if (lastCard) {
+            const original = cards.find(card => card.dataset.name === lastCard.dataset.name);
+            if (original) original.focus({ preventScroll: true });
+        }
         start();
     });
     modal.querySelector('[data-bs-close]').addEventListener('click', closeModal);
     // Click on the dimmed backdrop closes it.
     modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
 
-    cards.forEach(function (card) {
+    Array.from(track.querySelectorAll('[data-bs-card]')).forEach(function (card) {
         card.addEventListener('click', function () { openModal(card); });
         card.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(card); }

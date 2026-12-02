@@ -16,7 +16,7 @@ class HomeController extends AbstractController
             ['name' => 'Matcha Latte', 'description' => 'A refreshing combination of earthy matcha and creamy milk.', 'price' => '₱130', 'image' => 'images/1 (2).jpg', 'category' => 'CUSTOMER FAVORITE'],
             ['name' => 'Mocha', 'description' => 'Rich chocolate and espresso blended into one comforting cup.', 'price' => '₱125', 'image' => 'images/1 (3).jpg', 'category' => 'MUST TRY'],
         ];
-        return $this->render('home/index.html.twig', ['featuredProducts' => $featuredProducts, 'location' => 'G. Tolentino Street, Sampaloc, Manila, Philippines', 'businessName' => 'every cup.']);
+        return $this->render('home/index.html.twig', ['featuredProducts' => $featuredProducts, 'menuItems' => $this->menuItems(), 'location' => 'G. Tolentino Street, Sampaloc, Manila, Philippines', 'businessName' => 'every cup.']);
     }
 
     #[Route('/menu', name: 'app_menu', methods: ['GET'])]
