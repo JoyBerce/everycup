@@ -2992,7 +2992,9 @@ body { background:var(--reference-cream); }
 .btn-primary-custom { background:var(--reference-brown); border-radius:999px; }
 .btn-outline-custom { border-color:var(--reference-brown); border-radius:999px; }
 .hero-visual-column { min-height:460px; }
-.hero-logo-background { background:var(--reference-yellow); }
+/* Hero logo: a round badge instead of a yellow square. */
+.hero-logo-background { aspect-ratio:1/1; border-radius:50%; overflow:hidden; background:var(--reference-yellow); }
+.hero-logo-background img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
 .hero-bottom-note { color:var(--reference-brown); }
 
 .reference-benefits { position:relative; z-index:5; display:grid; grid-template-columns:repeat(4,1fr); gap:0; width:min(1100px,calc(100% - 32px)); margin:-22px auto 0; padding:18px 24px; border:1px solid rgba(90,54,24,.08); border-radius:22px; background:rgba(255,255,255,.86); box-shadow:0 14px 34px rgba(71,41,18,.08); }
