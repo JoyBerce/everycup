@@ -676,7 +676,7 @@
     }
 
     .flavor-orbit-section {
-        height: 300svh;
+        height: calc(100svh + var(--flavor-count, 4) * 100svh);
         min-height: 0;
         --orbit-size: min(80vw, 30svh, 290px);
     }
@@ -3086,6 +3086,15 @@ document.addEventListener('DOMContentLoaded', function () {
     let activeIndex = 0;
     let currentRotation = 0;
     let rafId = 0;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const STEP_MS = 520; // minimum time each flavor stays on screen
+    let targetIndex = 0;
+    let stepTimer = 0;
+    let lastStepAt = 0;
+    let firstFrame = true;
+
+    // The CSS sizes the scroll track from this: one screen of scrolling per flavor
+    section.style.setProperty('--flavor-count', count);
 
     // Give each label a gentle letter-by-letter bend so it reads as part of
     // the circular orbit instead of a straight word placed beside it.
@@ -3177,9 +3186,30 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    // Move one flavor at a time toward the target, so a fast swipe can never
+    // skip flavors or whip the orbit around several positions at once.
+    function stepToward() {
+        stepTimer = 0;
+        if (activeIndex === targetIndex) return;
+        goToFlavor(activeIndex + (targetIndex > activeIndex ? 1 : -1), false);
+        lastStepAt = performance.now();
+        if (activeIndex !== targetIndex) stepTimer = window.setTimeout(stepToward, STEP_MS);
+    }
+
+    function requestFlavor(index) {
+        targetIndex = index;
+        if (stepTimer || activeIndex === targetIndex) return;
+        stepTimer = window.setTimeout(stepToward, Math.max(0, STEP_MS - (performance.now() - lastStepAt)));
+    }
+
     nodes.forEach(node => {
         node.addEventListener('click', function () {
-            goToFlavor(Number(this.dataset.flavorIndex), true);
+            const index = Number(this.dataset.flavorIndex);
+            if (reduceMotion) { goToFlavor(index, false); return; }
+            // scroll there; the stepper follows one flavor at a time
+            const sectionTop = window.scrollY + section.getBoundingClientRect().top;
+            const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
+            window.scrollTo({ top: sectionTop + ((index + 0.5) / count) * scrollable, behavior: 'smooth' });
         });
     });
 
@@ -3204,7 +3234,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const scrollable = Math.max(1, rect.height - window.innerHeight);
         const progress = Math.max(0, Math.min(0.9999, -rect.top / scrollable));
         const scrollIndex = Math.floor(progress * count);
-        goToFlavor(scrollIndex, false);
+        if (firstFrame) {            // page load / refresh mid-section: jump, don't replay
+            firstFrame = false;
+            targetIndex = scrollIndex;
+            goToFlavor(scrollIndex, false);
+        } else {
+            requestFlavor(scrollIndex);
+        }
     }
 
     window.addEventListener('scroll', function () {

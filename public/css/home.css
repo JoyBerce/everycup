@@ -2578,7 +2578,7 @@ a {
 .flavor-cup-wrap{position:absolute;left:50%;top:50%;width:80%;height:80%;transform:translate(-50%,-23%);display:flex;justify-content:center;align-items:flex-start;pointer-events:none;filter:drop-shadow(0 22px 34px rgba(25,12,8,.24))}
 .flavor-cup-image{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;object-position:top center;transition:opacity .28s ease,transform .7s cubic-bezier(.2,.75,.25,1)}.flavor-cup-image.is-changing{opacity:0;transform:translateY(22px) scale(.96)}.flavor-cup-glow{position:absolute;width:62%;height:58%;top:15%;border-radius:50%;background:var(--flavor-color,#b87832);filter:blur(65px);opacity:.25;transition:background-color .8s}
 .flavor-controls{position:absolute;z-index:4;bottom:28px;width:100%;padding:0 26px;display:flex;align-items:center;justify-content:space-between}.flavor-controls button{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,246,236,.15);color:#fff6ec;font-size:28px;line-height:1;transition:background .2s,transform .2s}.flavor-controls button:hover{background:rgba(255,246,236,.28);transform:scale(1.06)}.flavor-controls a{color:#fff6ec;text-decoration:none;font-size:10px;letter-spacing:1.6px;border-bottom:1px solid rgba(255,246,236,.45);padding:8px}.flavor-controls a span{padding-left:6px}
-@media(max-width:700px){.flavor-orbit-section{height:210vh;min-height:1350px}.flavor-orbit-sticky{min-height:600px}.flavor-copy{padding-top:32px;min-height:290px}.flavor-title{font-size:48px}.flavor-description{font-size:14px;max-width:350px}.flavor-hint{margin-top:20px}.flavor-orbit-stage{width:min(94vw,72vh);top:calc(100% - min(94vw,72vh) * .42)}.flavor-orbit-label{transform:translate(-50%,-50%) rotate(var(--flavor-angle)) translateY(calc(min(94vw,72vh) * -.5)) rotate(calc(var(--flavor-angle) * -1));font-size:14px;padding:8px 10px}.flavor-cup-wrap{width:94%;height:82%;transform:translate(-50%,-16%)}.flavor-controls{bottom:18px;padding:0 16px}.flavor-controls button{width:40px;height:40px}}
+@media(max-width:700px){.flavor-orbit-sticky{min-height:600px}.flavor-copy{padding-top:32px;min-height:290px}.flavor-title{font-size:48px}.flavor-description{font-size:14px;max-width:350px}.flavor-hint{margin-top:20px}.flavor-orbit-stage{width:min(94vw,72vh);top:calc(100% - min(94vw,72vh) * .42)}.flavor-orbit-label{transform:translate(-50%,-50%) rotate(var(--flavor-angle)) translateY(calc(min(94vw,72vh) * -.5)) rotate(calc(var(--flavor-angle) * -1));font-size:14px;padding:8px 10px}.flavor-cup-wrap{width:94%;height:82%;transform:translate(-50%,-16%)}.flavor-controls{bottom:18px;padding:0 16px}.flavor-controls button{width:40px;height:40px}}
 @media(prefers-reduced-motion:reduce){.flavor-orbit-rotator,.flavor-orbit-label,.flavor-cup-image,.flavor-title,.flavor-description,.flavor-cup-glow{transition:none!important}}
 .flavor-orbit-indicator{position:absolute;inset:0;border:1px solid transparent;border-radius:50%;transform:rotate(270deg);transition:transform .9s cubic-bezier(.2,.75,.25,1);pointer-events:none}
 .flavor-orbit-indicator:after{content:"";position:absolute;left:50%;top:0;width:13px;height:13px;border-radius:50%;background:#fff6ec;transform:translate(-50%,-50%);box-shadow:0 0 0 5px rgba(255,246,236,.12)}
@@ -2614,7 +2614,8 @@ a {
 
     /* Show only the larger featured cup; flavor details remain below it. */
     .flavor-orbit-section {
-        height: 190svh !important;
+        /* one 100svh sticky stage + one 100svh scroll slot per flavor */
+        height: calc(100svh + var(--flavor-count, 4) * 100svh) !important;
         min-height: 0 !important;
         --orbit-size: min(80vw, 42svh, 380px) !important;
     }
@@ -3085,7 +3086,6 @@ body { background:var(--reference-cream); }
     .reference-benefit:nth-child(-n+2) { border-bottom:0; }
     .reference-benefit span { font-size:1.3rem; }
     .reference-benefit svg { width:27px; height:27px; }
-    .flavor-orbit-section { height:270svh; }
     .flavor-orbit-stage { --orbit-size:min(84vw,330px); }
     .flavor-item-title { font-size:clamp(2rem,11vw,3rem); }
     .reference-best-sellers { padding-bottom:58px; }
